@@ -1,0 +1,466 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{microtype,booktabs,xcolor}
+\setlength{\textwidth}{6.35in}
+\setlength{\textheight}{8.55in}
+\setlength{\footskip}{20pt}
+\setlength{\oddsidemargin}{.075in}
+\setlength{\topmargin}{-\headheight}
+\addtolength{\topmargin}{-\headsep}
+\addtolength{\topmargin}{.05in}
+\definecolor{ink}{RGB}{28,47,80}
+\definecolor{sea}{RGB}{0,96,93}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=sea,urlcolor=sea,
+ pdfauthor={Jiachen Ren},pdftitle={Hamming Approximation for 3-SAT at and Beyond Half Distance}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\Ham}{\operatorname{dist}}
+\newcommand{\RP}{\mathsf{RP}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\PP}{\mathsf P}
+\newcommand{\head}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\enspace}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\refnamefont}[1]{\textsf{\bfseries\color{ink}#1}}
+\newcommand{\sect}[1]{\section{\texorpdfstring{\refnamefont{#1}}{#1}}}
+\setlength{\emergencystretch}{1.6em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\begin{document}
+\thispagestyle{empty}
+\noindent{\sffamily\bfseries\fontsize{23}{26}\selectfont\color{ink}
+Hamming Approximation for 3-SAT\\at and Beyond Half Distance\par}
+\vspace{7pt}
+\noindent{\color{sea}\rule{.125\textwidth}{1.6pt}}\par
+\smallskip\noindent{\sffamily\bfseries Jiachen Ren}\par
+\smallskip\noindent{\small Southwest Petroleum University, China\quad
+\href{https://orcid.org/0009-0003-6606-5413}{ORCID 0009-0003-6606-5413}}\par
+\smallskip\noindent{\small\sffamily\color{sea}16 December 2026}\par
+\begin{abstract}
+Given a satisfiable 3-CNF on $N$ variables, how hard is it to return one word within Hamming distance $N/2$ of some satisfying assignment? The word itself may violate clauses. We prove that a deterministic polynomial-time algorithm exists exactly when P = NP. For every fixed $\gamma>0$, a randomized polynomial-time algorithm with failure probability at most $N^{-\gamma}$ exists exactly when RP = NP. Both equivalences hold even at radius $N/2+c_\gamma\sqrt{N\log_2 N}$ for some $c_\gamma>0$. This answers the deterministic and high-probability questions of Sheldon and Young. We encode a list of candidate prefixes in a single 3-CNF. A short deterministic proof uses Walsh words to find one safe deletion. For the larger radius, four phases balance the lookup variables and a fourth-moment estimate excludes an inverse-polynomial fraction of the list. The reductions count every variable and allow exactly three distinct variables per clause.
+\end{abstract}
+\sect{The half-distance question}\label{intro}
+Fix any binary word. Between that word and its complement, one agrees with at least half of any given assignment. Thus two fixed guesses suffice if we may return a list. Requiring the algorithm to choose \emph{one} word changes the problem. Even a correct answer need not reveal a single position at which it agrees with a satisfying assignment.
+
+We measure distance on the ordinary variables of a formula. On a satisfiable input the algorithm must return a word close to \emph{some} satisfying assignment, with no requirement on which one. Its output on an unsatisfiable input is unrestricted. Sheldon and Young~\cite[Theorem~4.2 and p.~700]{SY} proved hardness below the midpoint by $N^\epsilon$ and asked what happens at the midpoint itself. We take $N\ge1$, count all variables and round radii down.
+
+\begin{theorem}\label{main}
+Fix $0\le c<1/2$. A deterministic polynomial-time algorithm returning, for every satisfiable 3-CNF on $N$ variables, a word at Hamming distance at most $N/2+c\sqrt N$ from a satisfying assignment exists if and only if $\PP=\NP$. The implication to $\PP=\NP$ holds even if each clause of the input to the algorithm must use three distinct variables.
+\end{theorem}
+
+The proof uses adaptive queries. A short description of a witness may reveal too little to recover even one chosen bit. Could it at least rule out one candidate prefix? Theorem~\ref{main} needs only this much information. Excluding many rows at once also controls the risk of error.
+
+\begin{theorem}\label{large}
+For every fixed $\gamma>0$ there exists $c_\gamma>0$ such that at radius $N/2+c_\gamma\sqrt{N\log_2 N}$ the deterministic problem is solvable in polynomial time exactly when $\PP=\NP$. The randomized problem with success at least $1-N^{-\gamma}$ on every satisfiable input is solvable in polynomial time exactly when $\RP=\NP$. Both statements hold for clauses with three distinct variables.
+\end{theorem}
+\newpage
+\sect{From approximation to deletion}\label{prune}
+Let $F$ be the original 3-CNF on variables $X_1,\ldots,X_n$. A binary prefix of length $d$ is \emph{live} if it extends to a satisfying assignment of $F$. Several assignments can extend the same live prefix. The list we maintain may even contain repeated prefixes, which are distinguished by their positions.
+
+\begin{lemma}\label{list}
+Let $M\ge 2$. Suppose that given any list of $M$ equal-length prefixes one can select a position whose deletion leaves a live entry whenever the list contains one. Then at most $nM$ such selections and fewer than $M$ final assignment tests suffice to find a satisfying assignment of $F$ or certify that there is none.
+\end{lemma}
+
+\begin{proof}
+Start with the empty prefix. At each of the $n$ levels, replace every retained prefix by both its one-bit extensions. While at least $M$ entries remain, apply the selection procedure to the first $M$ and delete the selected entry. Keep all entries outside that sublist. If the sublist has no live entry, any live entry elsewhere survives.
+
+Each level starts with at most $M-1$ prefixes. Expansion gives at most $2M-2$, so at most $M-1$ deletions restore the bound. A live prefix has a live child. By induction, on a satisfiable input at least one live prefix reaches depth $n$. Test the remaining assignments directly against $F$. This last test also prevents false positives on unsatisfiable inputs.
+\end{proof}
+
+\head{A table with a far row.}
+Write $W=\F^k$, $t=2^k$ and $Q=t^3$. Use $M=2Q$ rows indexed by $(z,a,b,h)\in\F\times W^3$. Coordinates are indexed by $(r,s,u)\in W^3$. Row $j=(z,a,b,h)$ has word
+\begin{equation}\label{wal}
+   V_j(r,s,u)=z+r\cdot a+s\cdot b+u\cdot h \quad\text{in }\F .
+\end{equation}
+
+\begin{lemma}\label{far}
+For every binary word $w$ of length $Q$, some row $j$ satisfies
+$2\Ham(w,V_j)\ge Q+\sqrt Q$. Such a row can be found by scanning the table.
+\end{lemma}
+
+\begin{proof}
+For $v=(a,b,h)$ put $C_v=\sum_{x\in W^3}(-1)^{w(x)+x\cdot v}$. Orthogonality gives
+\[
+  \sum_v C_v^2
+  =\sum_{x,y}(-1)^{w(x)+w(y)}\sum_v(-1)^{(x+y)\cdot v}=Q^2 .
+\]
+For $x\ne y$, flipping a coordinate of $v$ where $x,y$ differ pairs opposite terms. For $x=y$ the inner sum is $Q$. Thus $|C_v|\ge\sqrt Q$ for some $v$. Choose $z$ with $(-1)^z C_v=-|C_v|$. Counting disagreements gives $2\Ham(w,V_j)=Q-(-1)^zC_v$.
+\end{proof}
+\head{What a far row buys.}
+Suppose a formula encodes the current list so that each satisfying assignment supplies a live row and agrees with its word on $Q$ designated variables. If the reply is close to some satisfying assignment and a row is too far away on these variables alone, then the two rows must differ. The reply has thus identified a safe deletion without identifying the nearby row. To apply this argument, the distance loss from all other variables must be strictly less than the gain in Lemma~\ref{far}.
+
+\newpage
+\sect{Realizing the table with three selectors}\label{encoding}
+For a list $(P_j)_j$ of $M$ prefixes of length $d$, we build a single formula $G$ containing $F$. In addition to the $n$ original variables, give $G$ a block of $Q$ variables $Y_{r,s,u}$. The goal is to choose a row, make the original assignment extend that prefix, and force $Y$ to be precisely its word. Giving every row a variable would already cost more than the $\sqrt Q$ margin of Lemma~\ref{far}.
+
+Any relation on at most three bits is a conjunction of width-at-most-three clauses. For each forbidden pattern include the clause that is false on that pattern. In particular, a guarded equality or inequality of two bits costs no auxiliary variable. All inner products below involve indices known when the formula is written.
+
+\head{Choosing the row.}
+Use three groups of flags $A_{z,a}$, $B_b$, $C_h$, of sizes $2t,t,t$. For a group $U_1,\ldots,U_m$ introduce $m+1$ links $L_0,\ldots,L_m$ and impose
+\[
+      L_0=1,\qquad L_m=0,\qquad
+      \neg L_{i-1}\lor L_i\lor U_i \quad (1\le i\le m).
+\]
+Some flag is true, since the links must fall from one to zero. Any single flag $U_i$ can be selected alone by setting $L_j=1$ exactly for $j<i$. We do not require uniqueness.
+
+\head{Looking up a prefix.}
+Introduce $tn$ scratch bits $D_{h,i}$ for $h\in W$ and $1\le i\le n$. Extend each prefix arbitrarily to a word of length $n$. For all indices impose
+\begin{align}
+ A_{z,a}\land B_b &\ \Longrightarrow\ D_{h,i}=P_{z,a,b,h}(i)
+                      &&(1\le i\le n), \label{load}\\
+ C_h &\ \Longrightarrow\ X_i=D_{h,i} &&(1\le i\le d). \label{copy}
+\end{align}
+The right side of~\eqref{load} prescribes a constant bit. The first two flags load an entire slice of the table. The third flag chooses the prefix to copy from that slice. No constraint on the suffix of $X$ is added by~\eqref{copy}.
+
+\head{Forcing the parity word.}
+Use the coordinates of $Y$ themselves for intermediate values. For all indicated flags and coordinates impose the following relations over $\F$.
+\begin{align}
+ A_{z,a} &\ \Longrightarrow\ Y_{r,0,0}=z+r\cdot a ,\notag\\
+ B_b     &\ \Longrightarrow\ Y_{r,s,0}=Y_{r,0,0}+s\cdot b ,\label{force}\\
+ C_h     &\ \Longrightarrow\ Y_{r,s,u}=Y_{r,s,0}+u\cdot h .\notag
+\end{align}
+The constants on the right make the last two constraints guarded equalities or inequalities. At a zero index the corresponding equality can be tautological. The same coordinate is used on both occurrences.
+
+\newpage
+\begin{lemma}\label{realize}
+For each live row $j$ there is a satisfying assignment of $G$ with block $V_j$. Conversely, every satisfying assignment of $G$ supplies a live row $j$ with block $V_j$. The construction can use exactly three distinct variables per clause and a total of
+\begin{equation}\label{count}
+   N=Q+E+2,\qquad E=n+(n+8)t+3
+\end{equation}
+variables, with any unused names included in the count.
+\end{lemma}
+
+\begin{proof}
+Given a live row, choose an extension satisfying $F$. Activate just its flag in each group and use the links above. Fill the entire scratch slice prescribed by the first two flags and set $Y=V_j$. All the conditions hold, including those with zero indices.
+
+Conversely, choose any active flag from each group of a satisfying assignment. Equations~\eqref{load} and~\eqref{copy} make the resulting row live. Applying~\eqref{force} in order forces its whole word. This argument works for \emph{every} such triple, so an extra active flag cannot create a spurious word.
+
+The flags use $4t$ bits and the links $4t+3$. Together with the $tn$ scratch bits and $n$ original variables they give $E$. To obtain exactly three distinct variables per clause, remove tautologies and repeated literals. Complete a binary clause with each sign of one fresh variable, and a unit clause with all four sign pairs of two fresh variables. Conjoin the resulting clauses. The same two fresh names work throughout. For each setting of those names, exactly one choice of signs makes all padding literals false. This proves equivalence for every setting of the padding. An empty input clause can be rejected before the reduction.
+\end{proof}
+
+\sect{Paying for all the variables}\label{cost}
+Fix an integer $p\ge 1$ with $2c\le (p-1)/p$. For $c=0$ take $p=1$. Let $s_0$ be the first power of two \emph{strictly} above $p(2n+13)$. Choose $k$ so that $t=2^k=s_0^2$, and write $L=s_0^3=\sqrt Q$. This gives
+\begin{equation}\label{room}
+    p(E+3)=p\bigl(n+(n+8)s_0^2+6\bigr)
+       \le p(2n+13)s_0^2 < L .
+\end{equation}
+The first inequality uses $n+6\le(n+5)s_0^2$. As $N=L^2+E+2$, we have $\sqrt N<L+1$. Hence
+\begin{equation}\label{gap}
+    N+2c\sqrt N \ \le\ Q+E+2+\frac{p-1}{p}(L+1)
+          \ <\ Q+L .
+\end{equation}
+Indeed, multiplying the last strict inequality by $p$ and cancelling $pQ$ leaves $p(E+3)-1<L$, which follows from~\eqref{room}. In particular the distance paid on the parity coordinates alone can exceed the entire allowed distance. The power of two and the strict inequality avoid an integer rounding exception at half distance.
+
+\newpage
+\begin{proof}[Proof of Theorem~\ref{main}]
+Use Lemma~\ref{list} with the parameters in Section~\ref{cost}. On the selected sublist build $G$ and ask the algorithm for a word. Let $w$ be its restriction to the $Q$ coordinates of $Y$. Delete any row $j$ with $2\Ham(w,V_j)\ge Q+L$, which exists by Lemma~\ref{far}.
+
+Suppose the sublist had a live entry. Lemma~\ref{realize} makes $G$ satisfiable. By the approximation guarantee there is a satisfying assignment within the allowed radius. It supplies a live row $j'$ whose block is $V_{j'}$. By~\eqref{gap},
+\[
+  2\Ham(w,V_{j'})\le N+2c\sqrt N<Q+L\le 2\Ham(w,V_j).
+\]
+Thus $j'\ne j$. We have proved that \emph{another} live entry survives. The deleted entry itself may be live. If the selected sublist has no live entry, no guarantee about the reply is needed.
+
+All steps are uniform. Number variables consecutively and enumerate masks and rows lexicographically. For each fixed $p$, $s_0\le 2p(2n+13)$, so $Q=O_p((n+1)^6)$. The query uses $O(nQ)$ lookup constraints, $O(t^4)$ parity constraints and $O(t)$ chain constraints in addition to $F$. Each produces constantly many clauses, including padding. Indices and the inner products use $O(\log(2+Q))$ bits. A direct scan of all $2Q$ rows costs $O(Q^2\log(2+Q))$ bit operations on indexed arrays. Even sequential scans for each access incur only polynomial overhead. All lists, including the $n$-bit extensions of the prefixes, have polynomial written length.
+
+Lemma~\ref{list} charges at most $2nQ$ adaptive calls. Use a fixed polynomial clock for the promised algorithm, defaulting to the all-zero word on a timeout or malformed reply. The clock suffices on every satisfiable query. If a convention omits unused variables, extend the reply by arbitrary bits on the omitted names and extend a nearby satisfying assignment to match them. The radius is nondecreasing in the number of names. We may likewise begin with just the variables occurring in $F$.
+
+The final tests therefore decide 3-SAT in polynomial time. Its NP-completeness~\cite{Karp} gives $\PP=\NP$. Conversely, if $\PP=\NP$, successive tests of whether a partial assignment has a satisfying extension recover an exact witness in polynomial time.
+\end{proof}
+
+\head{A small instance of the deletion rule.}
+Imagine a sublist with three live prefixes, one of which is the far row. Deleting it is harmless. If that prefix were the only live one, \emph{every} satisfying assignment of the query would have its block, regardless of the number of possible suffixes. No valid reply could then be that far from it. This distinction is essential when using a guarantee about just one nearby assignment.
+
+\head{Why access to the formula matters.}
+A list of candidate prefixes need not be a small list of satisfying assignments. One row may stand for exponentially many completions. The formula enforces membership in the selected sublist while leaving the suffix available to the original constraints. That is why the surviving row can be certified to exist without finding it or isolating a unique solution.
+\newpage
+\sect{A table with many distant rows}\label{largecode}
+For Theorem~\ref{large}, finding one distant row is insufficient. A failed call could single out the only live row. We will mark a substantial set on \emph{every} reply. The last live row, if unique, can be marked only on failures. This discrepancy will allow safe selection by counting marks.
+
+\head{Parameters.}
+Fix a rational $0<\beta<\min\{\gamma,1\}$ and an integer $D>6/(1-\beta)$. Take the least positive even $k$ with $q=2^k\ge(n+2)^D$. Put
+\[
+   r=2^{k/2},\qquad m=q-1,\qquad b=\lfloor\beta k\rfloor,\qquad T=br.
+\]
+We work at sufficiently large $n$, using exact search below a fixed cutoff. In particular $r\ge4$ and $b\ge512$. Use a binary basis of the field $K=\mathbb F_q$. In $a\cdot t$ the dot product is over $\F$ in this basis. Cubing, in contrast, takes place in $K$. A row is a label
+\[
+    (a,d,s,z)\in K^2\times\F^b\times\F^2,
+      \qquad M=4q^2\,2^b .
+\]
+We reuse $d$ here as a field element and write $\ell$ for the common prefix length. Each label carries its own arbitrary prefix. The last two bits $z$ specify a phase. Even the four prefixes at fixed $(a,d,s)$ may differ.
+
+\head{Variables that carry the distance.}
+Include the address bits and impose, for $t\in K\setminus\{0\}$ and $1\le i\le b$,
+\begin{align}
+ u_t&=a\cdot t, &v_t&=d\cdot t,\notag\\
+ H_{it}&=s_i+u_t, & W_{it}&=H_{it}+v_{t^3} . \label{field}
+\end{align}
+All bit additions are in $\F$. For the unit vectors, $u_t,v_t$ are the actual input bits of $a,d$. Compute each heavier mask by removing one set bit and taking the XOR of two previously available coordinates. A two-input XOR with its output has width three. The index $t^3$ is a constant at construction time, even when different $t$ give the same cube. There are exactly $2(b+1)m$ variables in~\eqref{field}, including those used in intermediate calculations. The $b$ sign bits and two phase bits are counted separately.
+
+\head{The obstruction to using a plain lookup.}
+A table with $M$ entries can use three groups of roughly $M^{1/3}$ indicators. This is $o(q)$ per group, but it can exceed $T$, the scale of the signed distance gain. Most indicators are false almost everywhere. A reply setting them all to zero could collect a large systematic advantage. We give each such coordinate two zeros and two ones across the four phases, apart from a short explicit list of exceptions. This works even for a table chosen adaptively from previous replies.
+
+\newpage
+\sect{Balancing a prefix lookup}\label{mask}
+Retain the original clauses of $F$. Divide the $2k+b$ address bits other than $z$ into three groups of lengths $g_1,g_2,g_3$ differing by at most one. Let $A_i,B_j,C_h$ indicate the three group values. With $X$ the original variables, put
+\[
+ D_{htv}=C_h\land[X_t=v],\qquad 1\le t\le\ell,\quad v\in\F .
+\]
+In the active block, a table entry with prefix bit $P_{pijh}(t)$ calls for the clause
+\begin{equation}\label{inactive}
+       \neg A_i\ \lor\ \neg B_j\ \lor\ \neg D_{ht,\,1-P_{pijh}(t)} .
+\end{equation}
+Here $p\in\F^2$ indexes the block. The test forbids the \emph{opposite} bit. We describe precisely which copies of these signals appear in the clause.
+
+\head{Masked circuit.}
+Write $\mu=z_1$. Store each address input and each of the $\ell$ prefix inputs in an extra variable as its XOR with $\mu$. Make the group equality tests by AND chains on signed address literals. Negating a masked signal represents the negated bit with the same mask. The identity
+\[
+    (x\land y)+\mu=\operatorname{Maj}(x+\mu,y+\mu,\mu)
+\]
+keeps each output masked. Majority uses six ternary clauses, since each agreeing input pair forces the output to its value. Compute each masked $D$ with one such gate. No other intermediate gate depends on the prefix. The masked address inputs and chains use
+\[
+       W_0=2k+b+\sum_{\nu=1}^3 2^{g_\nu}(g_\nu-1)
+\]
+variables. The masked prefix and masked $D$ variables use $\ell+2^{g_3+1}\ell$ more.
+
+\head{Four ordinary output blocks.}
+For each $p$ a selector $e_p$ tests $z=p$ using the two signed phase literals. In block $p$ create ordinary flags for all $A,B,D$. At $z=p$ each must equal its masked signal XOR the \emph{known} bit $p_1$. Guard the two clauses for that equality by $\neg e_p$. At each other $z$ force the following groupwise constants using binary clauses guarded by $\neg e_z$.
+\[
+\begin{array}{c|ccc}
+ z+p & A & B & D\\ \hline
+ 01 & 0 & 1 & 1\\
+ 10 & 1 & 0 & 1\\
+ 11 & 1 & 1 & 0
+\end{array}
+\]
+Impose~\eqref{inactive} unconditionally in every block, using its ordinary flags. Every inactive block satisfies every such clause. The unique active block enforces exactly the selected prefix. Thus every live label extends to a satisfying assignment, and every satisfying assignment supplies a live label with the prescribed bits~\eqref{field}.
+
+\newpage
+\head{Counting every variable.}
+Include two shared padding names as in Lemma~\ref{realize}. Write $V$ for the number of variables outside~\eqref{field}. The $n$ original bits, $b$ sign bits, two phase bits, four selectors and two padding bits contribute $n+b+8$. The masked circuit and four blocks account for the rest. Thus
+\begin{align}
+ V&=n+b+8+W_0+\ell+10\cdot 2^{g_3}\ell+4(2^{g_1}+2^{g_2}),\label{layout}\\
+ N&=2(b+1)m+V\sim 2bq.\label{totalN}
+\end{align}
+Indeed $V=O((n+k)q^{(2+\beta)/3})=o(q)$ by the choice of $D$. Group lengths are positive for the range in use. There are $O(nM+V+bq)$ additional clauses. In particular, all four prefix tables are written out and charged.
+
+\begin{lemma}\label{phase}
+Fix a reply and $(a,d,s)$. For each phase one can compute an upper bound on the signed agreement outside~\eqref{field} with every satisfying extension of that label. For at least one phase this bound is at most
+\[
+       E_* = n+b+16+11\ell \le T/32 .
+\]
+\end{lemma}
+\begin{proof}
+Score a match as $+1$ and a mismatch as $-1$. Credit each of the following coordinates with $+1$ unconditionally.
+\begin{center}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Coordinates charged in full & Count\\ \midrule
+Original bits, signs, phase, selectors and padding & $n+b+8$\\
+Masked prefix inputs and masked $D$ for the selected $h$ & $\ell+2\ell$\\
+Selected $A,B$ flags across all blocks & $8$\\
+All ordinary $D$ flags for the selected $h$ across all blocks & $8\ell$\\
+\bottomrule
+\end{tabular}
+\end{center}
+All other coordinates can be evaluated without knowing any satisfying suffix. Each masked address signal has a fixed underlying value and each remaining masked $D$ has underlying value zero. Each is complemented in two of the four phases. Each remaining ordinary flag is zero when active, and has two ones and one zero when inactive. Hence every uncharged coordinate contributes zero on average over the four phases, for \emph{any} prediction. Summing their actual scores and adding $E_*$ proves the claim by averaging. The last inequality holds eventually since $\ell\le n$ and $r\ge(n+2)^{D/2}$.
+\end{proof}
+
+The argument deliberately charges all prefix-dependent signals at the selected index, including their copies in inactive blocks. Comparing different phases therefore requires no common prefix and no assumption that any one label is live.
+
+\newpage
+\sect{Counting exclusions for every reply}\label{counting}
+Fix the entire received word. Let $\xi_{it},\eta_{it}\in\{1,-1\}$ be its signs on $H_{it},W_{it}$, with bit $x$ represented by $(-1)^x$. Write
+\begin{align*}
+ P_i(a)&=\sum_{t\ne0}\xi_{it}(-1)^{a\cdot t},&
+ Q_i(a,d)&=\sum_{t\ne0}\eta_{it}(-1)^{a\cdot t+d\cdot t^3},\\
+ S(a,d)&=\sum_{i=1}^b |P_i(a)+Q_i(a,d)| .
+\end{align*}
+Write $U(a,d)$ for the received word's signed agreement on $u_t,v_t$. The score on $H,W$ is $\sum_i(-1)^{s_i}(P_i+Q_i)$. Choosing each sign to make its term nonpositive gives $-S$. This choice is made after seeing the word.
+
+\begin{lemma}\label{many}
+For every reply, at least a $1/256$ fraction of all pairs $(a,d)$ have
+$S\ge T/8$ and $|U|\le T/16$.
+\end{lemma}
+\begin{proof}
+Average over uniform, independent $a,d$ only. Orthogonality gives $\mathbb E U^2=2m$ and $\mathbb E P_i^2=\mathbb E Q_i^2=m$. For each fixed $a$, $\mathbb E_d Q_i=0$ since $t^3\ne0$. In particular $\mathbb E(P_i+Q_i)^2=2m$.
+
+The character columns $(t,t^3)$ are the familiar binary dual BCH construction. For background on the use of moments in decoding see Guruswami and Rudra~\cite{GR}. Here is the full fourth-moment argument. A term survives averaging only if four indices $x,y,z,w$ sum to zero and their cubes sum to zero. Substituting $w=x+y+z$ in the latter equation gives
+\[
+          (x+y)(x+z)(y+z)=0.
+\]
+Thus the indices are paired. The three pairings contribute at most $3m^2$ in all, giving $\mathbb E Q_i^4\le 3m^2$ for every choice of the received signs.
+
+For real $x$, the inequality $(|x|-2r)^2(x^2+4r|x|)\ge0$ gives
+$16r^3|x|\ge12r^2x^2-x^4$. Hence
+\[
+ 16r^3\mathbb E|Q_i|\ge12r^2(r^2-1)-3r^4\ge8r^4.
+\]
+The conditional mean identity gives $|P_i|\le\mathbb E_d|P_i+Q_i|$. The triangle inequality now gives $\mathbb E_d|Q_i|\le2\mathbb E_d|P_i+Q_i|$. Summing and using Cauchy--Schwarz over $i$ yields
+\[
+          \mathbb E S\ge T/4,\qquad
+          \mathbb E S^2\le b\sum_i\mathbb E(P_i+Q_i)^2\le2T^2.
+\]
+No independence between the $b$ blocks is needed. Let $p=\Pr[S\ge T/8]$. Splitting the mean at $T/8$ gives $T/4\le T/8+\sqrt{2T^2p}$, so $p\ge1/128$. Also $\Pr[|U|>T/16]\le512/b^2\le1/256$. Subtracting proves the lemma.
+\end{proof}
+
+\newpage
+\head{The certificate.}
+For each label compute its score on~\eqref{field} and add the upper bound of Lemma~\ref{phase} for that phase. Mark the label if the result $B$ satisfies $32B\le -T$. Each pair counted by Lemma~\ref{many} gives at least one sign vector and one phase with
+\[
+      B\le -T/8+T/16+T/32=-T/32.
+\]
+The construction of the formula never uses the reply. Only the scan for marks does. Different base pairs give different labels. Every word therefore marks at least a fraction $1/R$ of the $M$ labels, where $R=1024\cdot 2^b$. For any satisfying assignment of a marked label the score is $N-2\Ham$, so the distance is at least $N/2+T/64$. By~\eqref{totalN},
+\[
+     \frac{T}{64\sqrt{N\log_2 N}}\longrightarrow
+           \frac{\sqrt\beta}{64\sqrt2}>\frac{\sqrt\beta}{100}.
+\]
+Take $c_\gamma=\sqrt\beta/100$. The strict inequality matters at the boundary. The algorithm uses only the integer test on $B$.
+
+\sect{From frequency to a safe deletion}\label{sampling}
+\begin{proof}[Proof of Theorem~\ref{large}]
+Use the list procedure of Lemma~\ref{list}. In the deterministic case delete any marked position. If the sublist has a live entry, a correct reply has a nearby satisfying assignment whose label is unmarked. The proof of Theorem~\ref{main} now applies.
+
+For randomized replies let $L=16(nM+1)R^2$. On each sublist use $L$ fresh independent calls to its formula. Delete a label marked most often, breaking ties arbitrarily. No validation of the replies is needed. Even a default word on a malformed response marks at least $M/R$ labels. Thus the maximum count is at least $L/R$.
+
+If the sublist has no live position, deleting inside it cannot lose a solution elsewhere. If two or more positions are live, one survives. In the remaining case fix the unique live position. Its number of satisfying completions is irrelevant. A successful call cannot mark it. The marking probability is at most $N^{-\gamma}$. Since $\beta<\gamma$ and $N\ge q$,
+\[
+         2R N^{-\gamma}\le 2048 q^{\beta-\gamma}\longrightarrow 0.
+\]
+Thus the probability is at most $1/(2R)$ for sufficiently large $n$. If unused names are omitted, use the actual number of occurring variables in the failure bound. At least $2(b+1)m$ occur in~\eqref{field}, which gives the same estimate. Completing unused names as in Theorem~\ref{main} preserves the distance guarantee.
+
+Let $Z$ count unsuccessful calls in the batch. Its mean is at most $L/(2R)$ and its variance is at most $L$. Deleting the only live position requires $Z\ge L/R$. Chebyshev's inequality bounds this probability by $4R^2/L$. Only the failure count needs concentration, even though the selected label depends on all the replies.
+
+\newpage
+The same estimate holds conditional on the entire previous history. At most $nM$ deletions are performed. Summing the conditional bounds, the probability of ever losing the last live entry is at most $nM\cdot4R^2/L<1/4$. Testing the final assignments prevents acceptance of every negative input. This gives an RP algorithm for 3-SAT, hence $\RP=\NP$ by NP-completeness and the inclusion $\RP\subseteq\NP$.
+
+\head{Uniform costs.}
+Here $q\le4(n+2)^D$ and $2^b\le q^\beta$. All of $M,N,R,L$ are polynomially bounded for fixed parameters. Represent $K$ by a binary polynomial basis. A monic irreducible polynomial of degree $k$ exists~\cite[Chapters~19--20]{Shoup}. Enumerate all monic candidates and try division by all monic polynomials of degrees $1$ through $\lfloor k/2\rfloor$. Even this costs only $O(q^{3/2}\operatorname{poly}(k))$ bit operations. Cubing and forming the indices in~\eqref{field} are then polynomial-time operations.
+
+Write all tables and clauses explicitly. A scan of all labels computes the marked set by evaluating the signals and the charges in~\eqref{layout}, using polynomial space and time. Store $M$ counters of $O(\log(L+1))$ bits. A polynomial clock as in the first proof bounds every call, including those made to unsatisfiable queries. No estimate of the algorithm's success probability on a particular sublist is required.
+
+\head{Converses.}
+If $\PP=\NP$, exact search suffices. If $\RP=\NP$, recover a witness one bit at a time by testing extendibility. Repeating each one-sided test independently makes its error at most $N^{-\gamma}/(2N)$ using $O_\gamma(\log(N+2))$ calls. Conditional on a live prefix, a correct test of its zero-child suffices to choose a live child. A union bound gives the required guarantee. Small instances can be solved exactly.
+\end{proof}
+
+\head{What the scale means.}
+For a fixed witness the distance of a uniformly random word is binomial with parameters $N$ and $1/2$. Hoeffding's bound~\cite[Theorem~2]{Hoeffding} gives
+\[
+  \Pr\!\left[\Ham>N/2+c\sqrt{N\log_2 N}\right]
+       \le \exp(-2c^2\log_2 N)=N^{-2c^2/\ln 2}.
+\]
+For sufficiently large $c$ this meets the target failure probability without reading the clauses. The coefficient in Theorem~\ref{large} is small by design. These two arguments locate the randomized scale for each fixed $\gamma$. They do not give a sharp coefficient. The random guessing calculation gives no deterministic algorithm.
+
+\newpage
+\sect{Relation to earlier methods}\label{prior}
+
+\head{Which witness is measured?}
+Feige, Langberg and Nissim~\cite{FLN} studied approximation of natural witnesses. For example, agreement with a satisfying 3-SAT assignment on a fixed fraction strictly above one half is already hard, as recorded by Guruswami~\cite[Section~12.2.6, Theorem~12.15]{Gur}. Sheldon and Young~\cite[Theorem~4.2]{SY} obtained the deterministic implication at distance $N/2-N^\epsilon$ for each fixed $\epsilon>0$. Their argument can force a particular bit by making enough copies of it. At the exact midpoint, a reply balanced across the copies need not reveal that bit.
+
+Sheldon and Young~\cite[Theorem~2.2]{SY} also reach the square-root logarithmic scale for a universal verifier. Their proof already eliminates an inverse-polynomial fraction of distant candidates. The verifier can test a new encoding of a witness directly. Transferring such an encoding into an ordinary formula introduces variables that participate in the distance test. In our construction the $t^3$ parity coordinates perform their own intermediate calculations. The remaining cost of order $(n+1)t$ fits inside a margin of order $t^{3/2}$ by~\eqref{room}. At the larger scale the masked circuits of Section~\ref{mask} let us charge a small exceptional set even when the total number of lookup variables exceeds the gain.
+
+\head{How much does one reply tell us?}
+Pruning a self-reduction tree by excluding possibilities is a classical idea in membership comparability. See Buhrman, Fortnow and Torenvliet~\cite[Theorems~4.7--4.8]{BFT} for the background and a small example. Guruswami and Sudan~\cite[Section~6.2, Theorems~12--13]{GS} use codes to derive a consequence for unique satisfiability from logarithmic membership comparability. Our query presents an explicit polynomial-size prefix table to a single formula. We require neither a unique satisfying assignment nor a general membership comparator. The Fourier identity in Lemma~\ref{far} is the usual Parseval identity on the Boolean cube~\cite[Chapter~1]{OD}. Its role here is to locate a word too far away, even when many rows are compatible with the formula.
+
+\head{The margin of this table.}
+For the chosen dimensions, Lemma~\ref{far} is sharp. Write $3k=2m$ and split the coordinate into $x,y\in\F^m$. The classical bent function $w(x,y)=x\cdot y$~\cite[Section~6.1]{Carlet} satisfies
+\[
+  \sum_{x,y}(-1)^{x\cdot y+\alpha\cdot x+\beta\cdot y}
+       =2^m(-1)^{\alpha\cdot\beta}.
+\]
+Summing first over $x$ leaves just $y=\alpha$. Thus every Walsh coefficient has magnitude $\sqrt Q$ and the farthest signed row has distance exactly $(Q+\sqrt Q)/2$. A larger guaranteed margin would require some other use of the reply or a different table.
+
+\head{Further questions.}
+The two proofs separate the number of candidates excluded by a reply from the cost of realizing the test as a formula. Can the deterministic margin be enlarged beyond the scale in Theorem~\ref{large}? How many queries are necessary if a reduction must specify them all before seeing any replies? The list procedure uses previous answers to design its next table. A single batch would require a different way to preserve the last solution.
+
+\newpage
+\sect{Formal verification}\label{formal}
+The supplement distinguishes two levels of verification. For Theorem~\ref{main}, \texttt{Half.reduction} in Lean~4 checks the finite search, the resulting witness and bounds on calls, candidates, variables and clauses. With a positive integer $p$ its distance premise on a satisfiable proper query is
+\[
+  \bigl(p\max\{2D-N,0\}\bigr)^2\le (p-1)^2N,
+\]
+where $D$ is distance to some satisfying assignment. This gives $c=(p-1)/(2p)$, which covers every smaller fixed $c$ by choosing $p$.
+
+For Theorem~\ref{large}, the formalization works at the level of the specified gates and rows. Given a binary basis it verifies the character identities, cubic pairing, moments and count of base addresses. It checks the lookup test and auxiliary charge. For every reply the resulting certificate excludes at least a $1/R$ fraction of labels. The sampling theorem assumes that at most a $1/(2R)$ fraction of uniform seeds fail to give a nearby live row. It checks the loss bound for any maximizer, with a separate theorem for adaptive composition.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{.39\linewidth}p{.57\linewidth}@{}}
+\toprule
+Proof step & Selected declarations in \texttt{Half}\\
+\midrule
+First construction and search & \texttt{exact\_projection}, \texttt{walk\_keeps}, \texttt{reduction}\\
+Lookup and auxiliary costs & \texttt{table\_exact}, \texttt{layout\_charge}, \texttt{row\_realizes}\\
+Moments and base count & \texttt{cube\_pairs}, \texttt{fourth}, \texttt{address\_count}\\
+All-coordinate exclusion & \texttt{upper\_sound}, \texttt{excludes}, \texttt{certified\_fraction}\\
+Sampling and adaptive runs & \texttt{batch\_tail}, \texttt{deletion\_risk}, \texttt{adaptive\_risk}\\
+\bottomrule
+\end{tabular}
+\end{center}
+The written argument assembles the second formula, identifies its satisfying assignments with the specified rows, and handles field construction and the asymptotic choice of parameters. Both proofs treat the uniform bit costs, complexity consequences and converses on paper. The supplement gives exact hypotheses, a replay log and separate finite tests.
+
+\head{Matching the two calculations.}
+The certificate in the code tests the integer inequality $32B\le -br$. Its exclusion lemma uses the strict inequality $32(2\Ham-N)<br$ for a nearby row. The limit in Section~\ref{counting} supplies exactly this strict inequality. For Lemma~\ref{many} the code combines the same moment estimates in one pointwise quadratic inequality with integer coefficients. Its loss count is over all tuples of equally likely seeds. A clocked randomized algorithm uses a bounded number of random bits, so unused random bits can be appended to give equal-length seeds.
+
+\head{Reproduction.}
+The proof map identifies the files for each step. The verification script builds in a fresh directory, lists the assumptions of the designated results, checks the axiom dependencies of all local theorems and replays them in the Lean kernel. The separate finite controls include phase-dependent prefixes, arbitrary signs and ties in the most frequent label. They do not serve as proofs of the asymptotic inequalities.
+
+\head{Acknowledgment.} The author supplied the main mathematical ideas. AI assisted with proofs, literature review, writing and computational checks.
+
+\newpage
+\renewcommand{\refname}{\refnamefont{References}}
+\begin{thebibliography}{99}
+\raggedright
+\setlength{\itemsep}{7pt}
+\bibitem{BFT}
+H.~Buhrman, L.~Fortnow and L.~Torenvliet.
+\href{https://lance.fortnow.com/papers/files/six.pdf}{Six hypotheses in search of a theorem}.
+\emph{12th IEEE Conference on Computational Complexity}, 1997, pp.~2--12.
+\doi{10.1109/CCC.1997.612295}.
+\bibitem{Carlet}
+C.~Carlet. \emph{Boolean Functions for Cryptography and Coding Theory}.
+Cambridge University Press, 2021. \doi{10.1017/9781108606806}.
+\bibitem{FLN}
+U.~Feige, M.~Langberg and K.~Nissim.
+On the hardness of approximating NP witnesses.
+\emph{APPROX 2000}, LNCS 1913, pp.~120--131.
+\href{https://doi.org/10.1007/3-540-44436-X_13}{doi:10.1007/3-540-44436-X\_13}.
+\bibitem{Gur}
+V.~Guruswami.
+\href{https://www.cs.cmu.edu/~venkatg/pubs/papers/frozen.pdf}{\emph{List Decoding of Error-Correcting Codes}}.
+MIT doctoral thesis, 2001.
+\bibitem{GR}
+V.~Guruswami and A.~Rudra.
+Soft decoding, dual BCH codes, and better list-decodable $\varepsilon$-biased codes.
+\emph{IEEE Transactions on Information Theory} 57(2), 2011, pp.~705--717.
+\doi{10.1109/TIT.2010.2095193}.
+\bibitem{GS}
+V.~Guruswami and M.~Sudan.
+\href{https://people.csail.mit.edu/madhu/papers/2000/concat-conf.pdf}{List decoding algorithms for certain concatenated codes}.
+\emph{STOC 2000}, pp.~181--190. \doi{10.1145/335305.335327}.
+\bibitem{Hoeffding}
+W.~Hoeffding. Probability inequalities for sums of bounded random variables.
+\emph{Journal of the American Statistical Association} 58(301), 1963, pp.~13--30.
+\doi{10.1080/01621459.1963.10500830}.
+\bibitem{Karp}
+R.~M.~Karp. Reducibility among combinatorial problems.
+In \emph{Complexity of Computer Computations}, 1972, pp.~85--103.
+\href{https://doi.org/10.1007/978-1-4684-2001-2_9}{doi:10.1007/978-1-4684-2001-2\_9}.
+\bibitem{OD}
+R.~O'Donnell. \emph{Analysis of Boolean Functions}. Cambridge University Press, 2014.
+\href{https://arxiv.org/abs/2105.10386}{Revised edition, arXiv:2105.10386}, 2021.
+\bibitem{SY}
+D.~Sheldon and N.~E.~Young.
+\href{https://theoryofcomputing.org/articles/v009a022/}{Hamming approximation of NP witnesses}.
+\emph{Theory of Computing} 9(22), 2013, pp.~685--702.
+\doi{10.4086/toc.2013.v009a022}.
+\bibitem{Shoup}
+V.~Shoup. \href{https://shoup.net/ntb/}{\emph{A Computational Introduction to Number Theory and Algebra}}.
+Second edition, Cambridge University Press, 2009.
+\end{thebibliography}
+\end{document}

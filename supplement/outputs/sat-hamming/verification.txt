@@ -1,0 +1,450 @@
+Lean (version 4.12.0, x86_64-w64-windows-gnu, commit dc2533473114, Release)
+Compiled Pub61CNF
+Compiled Pub61Walsh
+Compiled Pub61Moments
+Compiled Pub61Query
+Compiled Pub61Budget
+Compiled Pub61Characters
+Compiled Pub61Phase
+Compiled Pub61Sampling
+Compiled Pub61Address
+Compiled Pub61Cut
+Compiled Pub61Layout
+Compiled Pub61Certificate
+Compiled Pub61Search
+Compiled Pub61Padding
+Compiled Pub61Realization
+Compiled Pub61Risk
+Compiled Pub61Theorem
+def Half.Sat : {V : Type} → Half.CNF V → (V → Bool) → Prop :=
+fun {V} F x => ∀ c ∈ F, Half.read3 x c.1 ≠ c.2
+def Half.gate : {V : Type} → V → V → V → (Bool → Bool → Bool → Prop) → Half.CNF V :=
+fun {V} u v w R => Finset.image (fun b => ((u, v, w), b)) (Finset.filter (fun b => ¬R b.1 b.2.1 b.2.2) Finset.univ)
+@[reducible] def Half.Var : ℕ → ℕ → Type :=
+fun n k => Half.Block k ⊕ Half.Extra n k
+def Half.Live : {n : ℕ} → Half.CNF (Fin n) → ℕ → Half.Word n → Prop :=
+fun {n} F d s => ∃ x, Half.Sat F x ∧ ∀ (p : Fin n), ↑p < d → x p = s p
+def Half.query : {n k : ℕ} → Half.CNF (Fin n) → ℕ → (Half.Row k → Half.Word n) → Half.CNF (Half.Var n k) :=
+fun {n k} F d T =>
+  Half.both (Half.liftF Half.orig F)
+    (Half.both (Half.chain Half.fa)
+      (Half.both (Half.chain Half.fb) (Half.both (Half.chain Half.fc) (Half.both (Half.lookup d T) Half.parity))))
+def Half.parity : {n k : ℕ} → Half.CNF (Half.Var n k) :=
+fun {n k} =>
+  Half.both
+    (Half.each fun a =>
+      Half.each fun r =>
+        Half.gate (Half.fa (Sum.inl a)) (Half.pv (r, Half.zeroW k, Half.zeroW k)) (Half.fa (Sum.inl a)) fun i v x =>
+          i = true → v = a.1.xor (Half.par r a.2))
+    (Half.both
+      (Half.each fun b =>
+        Half.each fun r =>
+          Half.each fun s =>
+            Half.gate (Half.fb (Sum.inl b)) (Half.pv (r, Half.zeroW k, Half.zeroW k)) (Half.pv (r, s, Half.zeroW k))
+              fun i u v => i = true → v = u.xor (Half.par s b))
+      (Half.each fun c =>
+        Half.each fun r =>
+          Half.each fun s =>
+            Half.each fun t =>
+              Half.gate (Half.fc (Sum.inl c)) (Half.pv (r, s, Half.zeroW k)) (Half.pv (r, s, t)) fun i u v =>
+                i = true → v = u.xor (Half.par t c)))
+def Half.code : {k : ℕ} → Half.Row k → Half.Block k → Bool :=
+fun {k} j r => ((j.1.1.xor (Half.par r.1 j.1.2)).xor (Half.par r.2.1 j.2.1)).xor (Half.par r.2.2 j.2.2)
+def Half.dist : {α : Type} → [inst : Fintype α] → Half.Bits α → Half.Bits α → ℕ :=
+fun {α} [Fintype α] f g => ∑ i : α, if f i = g i then 0 else 1
+def Half.Fits : ℕ → ℕ → ℕ → Prop :=
+fun n k extra => (Half.overhead n k + extra) ^ 2 < Fintype.card (Half.Block k)
+def Half.Guarantee : {n k : ℕ} → Half.Oracle n k → ℕ → Prop :=
+fun {n k} A extra =>
+  ∀ (G : Half.CNF (Half.Var n k)),
+    (∃ y, Half.Sat G y) → ∃ y, Half.Sat G y ∧ 2 * Half.dist (A G) y ≤ Half.total n k + extra
+def Half.cut : {n k : ℕ} → Half.CNF (Fin n) → ℕ → ℕ → Half.Oracle n k → (Half.Row k → Half.Word n) → Half.Row k :=
+fun {n k} F d extra A T => Half.far (A (Half.query F d T)) extra
+def Half.trim : {n k : ℕ} → Half.CNF (Fin n) → ℕ → ℕ → Half.Oracle n k → ℕ → List (Half.Word n) → Half.State n :=
+fun {n k} F d extra A x x_1 =>
+  Nat.brecOn (motive := fun x => List (Half.Word n) → Half.State n) x
+    (fun x f x_2 =>
+      (match (motive :=
+          (x : ℕ) →
+            List (Half.Word n) → Nat.below (motive := fun x => List (Half.Word n) → Half.State n) x → Half.State n)
+          x, x_2 with
+        | 0, l => fun x => (l, 0)
+        | fuel.succ, l => fun x =>
+          if h : Half.width k ≤ l.length then
+            let r := x.1 (l.eraseIdx (Half.del F d extra A h));
+            (r.1, r.2 + 1)
+          else (l, 0))
+        f)
+    x_1
+def Half.walk : {n k : ℕ} → Half.CNF (Fin n) → ℕ → Half.Oracle n k → ℕ → Half.State n :=
+fun {n k} F extra A x =>
+  Nat.brecOn x fun x f =>
+    (match (motive := (x : ℕ) → Nat.below x → Half.State n) x with
+      | 0 => fun x => ([fun x => false], 0)
+      | d.succ => fun x =>
+        let prior := x.1;
+        let r := Half.trim F (d + 1) extra A (Half.width k) (Half.fan d prior.1);
+        (r.1, prior.2 + r.2))
+      f
+def Half.solve : {n k : ℕ} → Half.CNF (Fin n) → ℕ → Half.Oracle n k → Option (Half.Word n) :=
+fun {n k} F extra A => List.find? (Half.check F) (Half.walk F extra A n).1
+def Half.Proper : {V : Type} → Half.CNF V → Prop :=
+fun {V} G => ∀ c ∈ G, c.1.1 ≠ c.1.2.1 ∧ c.1.1 ≠ c.1.2.2 ∧ c.1.2.1 ≠ c.1.2.2
+def Half.pad : {V : Type} → Half.CNF V → Finset (Half.Clause (V ⊕ Bool)) :=
+fun {V} F => Finset.biUnion F Half.repair
+def Half.Radius : ℕ → ℕ → ℕ → Prop :=
+fun p N D => (p * (2 * D - N)) ^ 2 ≤ (p - 1) ^ 2 * N
+def Half.Good : {n k : ℕ} → Half.Responder n k → ℕ → Prop :=
+fun {n k} A p =>
+  ∀ (G : Half.CNF (Half.Wide n k)),
+    Half.Proper G →
+      (∃ y, Half.Sat G y) → ∃ y, Half.Sat G y ∧ Half.Radius p (Fintype.card (Half.Wide n k)) (Half.dist (A G) y)
+def Half.dim : ℕ → ℕ → ℕ :=
+fun n p => 2 * Half.height n p
+def Half.slack : ℕ → ℕ → ℕ :=
+fun n p => Half.side n p ^ 3 - (Half.overhead n (Half.dim n p) + 1)
+def Half.project : {n k : ℕ} → Half.Responder n k → Half.Oracle n k :=
+fun {n k} A F => A (Half.pad F) ∘ Sum.inl
+def Half.recover : {n : ℕ} → Half.CNF (Fin n) → (p : ℕ) → Half.Responder n (Half.dim n p) → Option (Half.Word n) :=
+fun {n} F p A => Half.solve F (Half.slack n p) (Half.project A)
+structure Half.Fourier : (K : Type) → [inst : Field K] → [inst : Fintype K] → Type
+number of parameters: 3
+constructor:
+Half.Fourier.mk : {K : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      (χ : K → K → ℤ) →
+        (∀ (a : K), χ 0 a = 1) →
+          (∀ (t u a : K), χ (t + u) a = χ t a * χ u a) → (∀ (t : K), t ≠ 0 → ∑ a : K, χ t a = 0) → Half.Fourier K
+fields:
+χ : K → K → ℤ
+unit : ∀ (a : K), self.χ 0 a = 1
+add : ∀ (t u a : K), self.χ (t + u) a = self.χ t a * self.χ u a
+cancel : ∀ (t : K), t ≠ 0 → ∑ a : K, self.χ t a = 0
+def Half.binaryTable : {K : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      {k : ℕ} →
+        (e : K ≃ Half.W k) →
+          e 0 = Half.zeroW k → (∀ (x y : K) (i : Fin k), e (x + y) i = (e x i).xor (e y i)) → Half.Fourier K :=
+fun {K} [Field K] [Fintype K] {k} e h0 ha => { χ := fun t a => Half.wal (e t) (e a), unit := ⋯, add := ⋯, cancel := ⋯ }
+@[reducible] def Half.Layout : Type → Type → Type → Type → Type → Type → Type :=
+fun A B H J G W' => G ⊕ W' ⊕ J ⊕ H × J × Bool ⊕ Half.Phase × A ⊕ Half.Phase × B ⊕ Half.Phase × H × J × Bool
+def Half.wires : {A B H J G W' : Type} →
+  A → B → H → Half.Bits W' → Half.Bits J → Half.Bits G → Half.Phase → Half.Bits (Half.Layout A B H J G W') :=
+fun {A B H J G W'} a b h w x g z x_1 =>
+  match x_1 with
+  | Sum.inl i => g i
+  | Sum.inr (Sum.inl i) => (w i).xor z.1
+  | Sum.inr (Sum.inr (Sum.inl t)) => (x t).xor z.1
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inl (l, t, v)))) =>
+    Half.majority ((decide (h = l)).xor z.1) ((decide (x t = v)).xor z.1) z.1
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (p, i))))) => Half.outFlag p z Half.Group.left (decide (a = i))
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (p, j)))))) =>
+    Half.outFlag p z Half.Group.right (decide (b = j))
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (p, l, t, v)))))) =>
+    Half.outFlag p z Half.Group.data (decide (h = l) && decide (x t = v))
+def Half.rowBits : {K : Type} →
+  [inst : Field K] →
+    {k : ℕ} →
+      {I A B H J G W' : Type} →
+        K ≃ Half.W k →
+          Half.Label K I →
+            A →
+              B → H → Half.Bits W' → Half.Bits J → Half.Bits G → Half.Bits (Half.Full K I (Half.Layout A B H J G W')) :=
+fun {K} [Field K] {k} {I A B H J G W'} e j a b h w x g x_1 =>
+  match x_1 with
+  | Sum.inl (i, t) => (j.2.1 i).xor (Half.par (e ↑t) (e j.1.1))
+  | Sum.inr (Sum.inl (i, t)) => ((j.2.1 i).xor (Half.par (e ↑t) (e j.1.1))).xor (Half.par (e (↑t ^ 3)) (e j.1.2))
+  | Sum.inr (Sum.inr (Sum.inl t)) => Half.par (e ↑t) (e j.1.1)
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inl t))) => Half.par (e ↑t) (e j.1.2)
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr v))) => Half.wires a b h w x g j.2.2 v
+def Half.tracks : {A B H J G W' : Type} → A → B → H → Half.Bits W' → Half.Layout A B H J G W' → Half.Track :=
+fun {A B H J G W'} a b h w x =>
+  match x with
+  | Sum.inl val => Half.Track.charge
+  | Sum.inr (Sum.inl i) => Half.Track.mask (w i)
+  | Sum.inr (Sum.inr (Sum.inl val)) => Half.Track.charge
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inl (l, fst, snd)))) => if h = l then Half.Track.charge else Half.Track.mask false
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (p, i))))) =>
+    if a = i then Half.Track.charge else Half.Track.flag p Half.Group.left
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (p, j)))))) =>
+    if b = j then Half.Track.charge else Half.Track.flag p Half.Group.right
+  | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr (p, l, fst, snd)))))) =>
+    if h = l then Half.Track.charge else Half.Track.flag p Half.Group.data
+def Half.Realizes : {K I V : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      Half.Fourier K → Half.Partition K I V → Half.Label K I → Half.Bits (Half.Full K I V) → Prop :=
+fun {K I V} [Field K] [Fintype K] C P j f =>
+  (∀ (i : I) (t : Half.NZ K), Half.sg (Half.bitsX f i t) = Half.sg (j.2.1 i) * Half.atom C (Half.axis t) j.1) ∧
+    (∀ (i : I) (t : Half.NZ K), Half.sg (Half.bitsY f i t) = Half.sg (j.2.1 i) * Half.atom C (Half.cube t) j.1) ∧
+      (∀ (t : Half.NZ K), Half.sg (Half.bitsU f t) = Half.atom C (Half.axis t) j.1) ∧
+        (∀ (t : Half.NZ K), Half.sg (Half.bitsV f t) = Half.atom C (Half.other t) j.1) ∧
+          ∀ (v : V), Half.pay (P j.1 j.2.1 v) = 0 → Half.aux f v = Half.fixedBit (P j.1 j.2.1 v) j.2.2
+def Half.upper : {K I V : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      [inst_2 : Fintype I] →
+        [inst_3 : Fintype V] →
+          Half.Fourier K → Half.Partition K I V → Half.Bits (Half.Full K I V) → Half.Label K I → ℤ :=
+fun {K I V} [Field K] [Fintype K] [Fintype I] [Fintype V] C P y j =>
+  ∑ i : I, Half.sg (j.2.1 i) * Half.blocks C (Half.bitsX y) (Half.bitsY y) i j.1 +
+      Half.mixed C Half.other (Half.bitsU y) (Half.bitsV y) j.1 +
+    Half.phaseScore (P j.1 j.2.1) (Half.aux y) j.2.2
+def Half.marked : {K I V : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      [inst_2 : Fintype I] →
+        [inst_3 : Fintype V] →
+          Half.Fourier K → Half.Partition K I V → Half.Bits (Half.Full K I V) → ℤ → Half.Label K I → Prop :=
+fun {K I V} [Field K] [Fintype K] [Fintype I] [Fintype V] C P y r j => 32 * Half.upper C P y j ≤ -(Half.size I * r)
+def Half.mult : (I : Type) → [inst : Fintype I] → ℤ :=
+fun I [Fintype I] => 1024 * 2 ^ Fintype.card I
+def Half.Hit : {K I V : Type} →
+  [inst : Field K] →
+    [inst_1 : Fintype K] →
+      [inst_2 : Fintype I] →
+        [inst_3 : Fintype V] →
+          Half.Fourier K → Half.Partition K I V → (Half.Label K I → Prop) → ℤ → Half.Bits (Half.Full K I V) → Prop :=
+fun {K I V} [Field K] [Fintype K] [Fintype I] [Fintype V] C P live r y =>
+  ∃ j f, live j ∧ Half.Realizes C P j f ∧ 32 * (2 * ↑(Half.dist y f) - Half.size (Half.Full K I V)) < Half.size I * r
+def Half.Loses : {J : Type} → (J → Prop) → J → Prop :=
+fun {J} live j => ¬∃ k, live k ∧ k ≠ j
+def Half.frequency : {D S J : Type} → [inst : Fintype D] → (S → J → Prop) → (D → S) → J → ℤ :=
+fun {D S J} [Fintype D] m w j => ∑ i : D, Half.tick (m (w i) j)
+def Half.lostPaths : {Z Ω : Type} → [inst : Fintype Ω] → (Z → Ω → Z) → (Z → Prop) → ℕ → Z → ℤ :=
+fun {Z Ω} [Fintype Ω] step ok x x_1 =>
+  Nat.brecOn (motive := fun x => Z → ℤ) x
+    (fun x f x_2 =>
+      (match (motive := (x : ℕ) → Z → Nat.below (motive := fun x => Z → ℤ) x → ℤ) x, x_2 with
+        | 0, z => fun x => Half.tick ¬ok z
+        | n.succ, z => fun x => ∑ x_3 : Ω, x.1 (step z x_3))
+        f)
+    x_1
+Compiler-only unsafe placeholders outside proofs 43
+Theorem declarations including generated ones 277
+Transitive axioms ["propext","Quot.sound","Classical.choice"]
+Half.sat_gate {V : Type} {u v w : V} {R : Bool → Bool → Bool → Prop} {x : V → Bool} :
+  Half.Sat (Half.gate u v w R) x ↔ R (x u) (x v) (x w)
+'Half.sat_gate' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.chain_some {V I : Type} [Fintype I] {f : Half.Select I → V} {x : V → Bool} (h : Half.Sat (Half.chain f) x) :
+  ∃ i, x (f (Sum.inl i)) = true
+'Half.chain_some' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.chain_pick {V I : Type} [Fintype I] {f : Half.Select I → V} {x : V → Bool} {a : I}
+  (h : ∀ (u : Half.Select I), x (f u) = Half.pick a u) : Half.Sat (Half.chain f) x
+'Half.chain_pick' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.size_bound {V : Type} [Fintype V] (F : Half.CNF V) : Finset.card F ≤ (2 * Fintype.card V) ^ 3
+'Half.size_bound' depends on axioms: [propext, Quot.sound]
+Half.ortho3 {k : ℕ} (r s : Half.Block k) :
+  ∑ a : Half.Block k, Half.wave r a * Half.wave s a = if r = s then ↑(Fintype.card (Half.Block k)) else 0
+'Half.ortho3' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.parseval {k : ℕ} (f : Half.Bits (Half.Block k)) :
+  ∑ a : Half.Block k, Half.coeff f a ^ 2 = ↑(Fintype.card (Half.Block k)) ^ 2
+'Half.parseval' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.distance_id {k : ℕ} (f : Half.Bits (Half.Block k)) (a : Half.Block k) (z : Bool) :
+  2 * ↑(Half.dist f (Half.code ((z, a.1), a.2))) = ↑(Fintype.card (Half.Block k)) - Half.sg z * Half.coeff f a
+'Half.distance_id' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.distant {k : ℕ} (f : Half.Bits (Half.Block k)) (e : ℕ) (he : e ^ 2 < Fintype.card (Half.Block k)) :
+  ∃ j, Fintype.card (Half.Block k) + e < 2 * Half.dist f (Half.code j)
+'Half.distant' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.extend {n k : ℕ} {F : Half.CNF (Fin n)} {d : ℕ} {T : Half.Row k → Half.Word n} {j : Half.Row k}
+  (h : Half.Live F d (T j)) : ∃ y, Half.Sat (Half.query F d T) y
+'Half.extend' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.extract {n k : ℕ} {F : Half.CNF (Fin n)} {d : ℕ} {T : Half.Row k → Half.Word n} {y : Half.Bits (Half.Var n k)}
+  (h : Half.Sat (Half.query F d T) y) : ∃ j, Half.Live F d (T j) ∧ y ∘ Half.pv = Half.code j
+'Half.extract' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.exact_projection {n k : ℕ} (F : Half.CNF (Fin n)) (d : ℕ) (T : Half.Row k → Half.Word n) :
+  (∃ y, Half.Sat (Half.query F d T) y) ↔ ∃ j, Half.Live F d (T j)
+'Half.exact_projection' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.card_extra (n k : ℕ) : Fintype.card (Half.Extra n k) = Half.overhead n k
+'Half.card_extra' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.count_rows (n p : ℕ) : Half.width (Half.dim n p) = 2 * Half.side n p ^ 6
+'Half.count_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.polynomial_envelope (n p : ℕ) (hp : 0 < p) :
+  Half.total n (Half.dim n p) ≤ 2 * (2 * Half.scale n p) ^ 6 ∧ Half.width (Half.dim n p) ≤ 2 * (2 * Half.scale n p) ^ 6
+'Half.polynomial_envelope' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.far_spec {n k extra : ℕ} (hf : Half.Fits n k extra) (f : Half.Bits (Half.Var n k)) :
+  Half.total n k + extra < 2 * Half.dist (f ∘ Half.pv) (Half.code (Half.far f extra))
+'Half.far_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.survives {n k d extra : ℕ} {F : Half.CNF (Fin n)} {A : Half.Oracle n k} (hf : Half.Fits n k extra)
+  (ha : Half.Guarantee A extra) (T : Half.Row k → Half.Word n) (j : Half.Row k) (hj : Half.Live F d (T j)) :
+  ∃ j', j' ≠ Half.cut F d extra A T ∧ Half.Live F d (T j')
+'Half.survives' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.deletion {n k : ℕ} {F : Half.CNF (Fin n)} {d extra : ℕ} {A : Half.Oracle n k} (hf : Half.Fits n k extra)
+  (ha : Half.Guarantee A extra) {l : List (Half.Word n)} (h : Half.width k ≤ l.length) (hh : Half.Has F d l) :
+  Half.Has F d (l.eraseIdx (Half.del F d extra A h))
+'Half.deletion' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.trim_keeps {n k : ℕ} {F : Half.CNF (Fin n)} {d extra : ℕ} {A : Half.Oracle n k} (hf : Half.Fits n k extra)
+  (ha : Half.Guarantee A extra) (fuel : ℕ) (l : List (Half.Word n)) (h : Half.Has F d l) :
+  Half.Has F d (Half.trim F d extra A fuel l).1
+'Half.trim_keeps' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.walk_budget {n k : ℕ} (F : Half.CNF (Fin n)) (extra : ℕ) (A : Half.Oracle n k) (d : ℕ) :
+  (Half.walk F extra A d).1.length < Half.width k ∧ (Half.walk F extra A d).2 ≤ d * Half.width k
+'Half.walk_budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.walk_keeps {n k : ℕ} {F : Half.CNF (Fin n)} {extra : ℕ} {A : Half.Oracle n k} (hf : Half.Fits n k extra)
+  (ha : Half.Guarantee A extra) (hs : ∃ x, Half.Sat F x) (d : ℕ) (hd : d ≤ n) : Half.Has F d (Half.walk F extra A d).1
+'Half.walk_keeps' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.sound {n k : ℕ} {F : Half.CNF (Fin n)} {extra : ℕ} {A : Half.Oracle n k} {x : Half.Word n}
+  (h : Half.solve F extra A = some x) : Half.Sat F x
+'Half.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.solves {n k extra : ℕ} {A : Half.Oracle n k} (hf : Half.Fits n k extra) (ha : Half.Guarantee A extra)
+  (F : Half.CNF (Fin n)) : (Half.solve F extra A).isSome = true ↔ ∃ x, Half.Sat F x
+'Half.solves' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.half_distance {n : ℕ} (F : Half.CNF (Fin n)) (A : Half.Oracle n (Half.dim n 1)) (ha : Half.Guarantee A 0) :
+  ((Half.solve F 0 A).isSome = true ↔ ∃ x, Half.Sat F x) ∧
+    (∀ (x : Half.Word n), Half.solve F 0 A = some x → Half.Sat F x) ∧
+      (Half.walk F 0 A n).2 ≤ n * Half.width (Half.dim n 1) ∧
+        (Half.walk F 0 A n).1.length < Half.width (Half.dim n 1) ∧
+          Half.total n (Half.dim n 1) ≤ 2 * (2 * (2 * n + 13)) ^ 6 ∧
+            Half.width (Half.dim n 1) ≤ 2 * (2 * (2 * n + 13)) ^ 6
+'Half.half_distance' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.pad_proper {V : Type} (F : Half.CNF V) : Half.Proper (Half.pad F)
+'Half.pad_proper' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.pad_sat {V : Type} {F : Half.CNF V} {x : V ⊕ Bool → Bool} : Half.Sat (Half.pad F) x ↔ Half.Sat F (x ∘ Sum.inl)
+'Half.pad_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.radius_one (N D : ℕ) : Half.Radius 1 N D ↔ 2 * D ≤ N
+'Half.radius_one' depends on axioms: [propext]
+Half.arithmetic {E L D p : ℕ} (hp : 0 < p) (h : p * (E + 3) < L) (hd : Half.Radius p (L ^ 2 + E + 2) D) :
+  2 * D ≤ L ^ 2 + E + (L - (E + 1))
+'Half.arithmetic' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.project_good {n p : ℕ} {A : Half.Responder n (Half.dim n p)} (hp : 0 < p) (ha : Half.Good A p) :
+  Half.Guarantee (Half.project A) (Half.slack n p)
+'Half.project_good' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.reduction {n p : ℕ} (F : Half.CNF (Fin n)) (hp : 0 < p) (A : Half.Responder n (Half.dim n p))
+  (ha : Half.Good A p) :
+  ((Half.recover F p A).isSome = true ↔ ∃ x, Half.Sat F x) ∧
+    (∀ (x : Half.Word n), Half.recover F p A = some x → Half.Sat F x) ∧
+      (Half.walk F (Half.slack n p) (Half.project A) n).2 ≤ n * (2 * (2 * Half.scale n p) ^ 6) ∧
+        (Half.walk F (Half.slack n p) (Half.project A) n).1.length < 2 * (2 * Half.scale n p) ^ 6 ∧
+          Fintype.card (Half.Wide n (Half.dim n p)) ≤ 2 * (2 * Half.scale n p) ^ 6 + 2 ∧
+            ∀ (G : Half.CNF (Half.Wide n (Half.dim n p))), Finset.card G ≤ (2 * (2 * (2 * Half.scale n p) ^ 6 + 2)) ^ 3
+'Half.reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.masked_and (a b μ : Bool) : Half.majority (a.xor μ) (b.xor μ) μ = (a && b).xor μ
+'Half.masked_and' depends on axioms: [propext, Quot.sound]
+Half.majority_spec {V : Type} (a b c o : V) (x : Half.Bits V) :
+  Half.Sat (Half.majorityCNF a b c o) x ↔ x o = Half.majority (x a) (x b) (x c)
+'Half.majority_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.chain_mask (μ : Bool) (l : List Bool) : Half.foldMask μ l = (l.all id).xor μ
+'Half.chain_mask' depends on axioms: [propext, Quot.sound]
+Half.block_test (p z : Half.Phase) (a b d : Bool) : Half.localTest p z a b d ↔ z = p → a = true → b = true → d = false
+'Half.block_test' depends on axioms: [propext, Quot.sound]
+Half.table_exact {A B H J : Type} (z : Half.Phase) (a : A) (b : B) (h : H) (x : Half.Bits J)
+  (P : Half.Phase → A → B → H → Half.Bits J) : Half.tableTest z a b h x P ↔ x = P z a b h
+'Half.table_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.balance (t : Half.Track) (y : Bool) : ∑ z : Half.Phase, Half.contribution t y z = 4 * Half.pay t
+'Half.balance' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.choose_phase {V : Type} [Fintype V] (t : V → Half.Track) (y : Half.Bits V) :
+  ∃ z, Half.phaseScore t y z ≤ ∑ v : V, Half.pay (t v)
+'Half.choose_phase' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.layout_spec {A B H J G W' : Type} (a : A) (b : B) (h : H) (w : Half.Bits W') (x : Half.Bits J) (g : Half.Bits G)
+  (z : Half.Phase) (i : Half.Layout A B H J G W') (hi : Half.pay (Half.tracks a b h w i) = 0) :
+  Half.wires a b h w x g z i = Half.fixedBit (Half.tracks a b h w i) z
+'Half.layout_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.layout_charge {A B H J G W' : Type} [Fintype A] [Fintype B] [Fintype H] [Fintype J] [Fintype G] [Fintype W']
+  (a : A) (b : B) (h : H) (w : Half.Bits W') :
+  ∑ i : Half.Layout A B H J G W', Half.pay (Half.tracks a b h w i) = Half.size G + 11 * Half.size J + 8
+'Half.layout_charge' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.layout_size {A B H J G W' : Type} [Fintype A] [Fintype B] [Fintype H] [Fintype J] [Fintype G] [Fintype W'] :
+  Half.size (Half.Layout A B H J G W') =
+    Half.size G + Half.size W' + Half.size J + 10 * Half.size H * Half.size J + 4 * Half.size A + 4 * Half.size B
+'Half.layout_size' depends on axioms: [propext, Quot.sound]
+Half.row_realizes {K : Type} [Field K] [Fintype K] {k : ℕ} {I A B H J G W' : Type} (e : K ≃ Half.W k)
+  (h0 : e 0 = Half.zeroW k) (ha : ∀ (x y : K) (i : Fin k), e (x + y) i = (e x i).xor (e y i)) (j : Half.Label K I)
+  (a : K × K → Half.Bits I → A) (b : K × K → Half.Bits I → B) (h : K × K → Half.Bits I → H)
+  (w : K × K → Half.Bits I → Half.Bits W') (x : Half.Bits J) (g : Half.Bits G) :
+  Half.Realizes (Half.binaryTable e h0 ha) (Half.wiring a b h w) j
+    (Half.rowBits e j (a j.1 j.2.1) (b j.1 j.2.1) (h j.1 j.2.1) (w j.1 j.2.1) x g)
+'Half.row_realizes' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.cube_pairs {K : Type} [Field K] [CharP K 2] (i j l h : Half.NZ K)
+  (he : Half.cube i + Half.cube j + Half.cube l + Half.cube h = 0) : Half.paired i j l h
+'Half.cube_pairs' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.column_second {K I : Type} [Field K] [CharP K 2] [Fintype K] [Fintype I] (C : Half.Fourier K) {v : I → K × K}
+  (hv : Function.Injective v) (w : Half.Bits I) :
+  ∑ a : K × K, Half.spectrum C v w a ^ 2 = Half.size (K × K) * Half.size I
+'Half.column_second' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.fourth {K I : Type} [Field K] [Fintype K] [Fintype I] (C : Half.Fourier K) {v : I → K × K}
+  (hv : ∀ (i j l h : I), v i + v j + v l + v h = 0 → Half.paired i j l h) (w : Half.Bits I) :
+  ∑ a : K × K, Half.spectrum C v w a ^ 4 ≤ Half.size (K × K) * (3 * Half.size I ^ 2)
+'Half.fourth' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.fourth_gain {A : Type} [Fintype A] (q : A → ℤ) {r : ℤ} (hr : 4 ≤ r)
+  (h2 : Half.size A * (r ^ 2 - 1) ≤ ∑ a : A, q a ^ 2) (h4 : ∑ a : A, q a ^ 4 ≤ Half.size A * (3 * r ^ 4)) :
+  Half.size A * r ≤ 2 * ∑ a : A, |q a|
+'Half.fourth_gain' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.conditional_shift {D : Type} [Fintype D] (q : D → ℤ) (p : ℤ) (hz : ∑ d : D, q d = 0) :
+  ∑ d : D, |q d| ≤ 2 * ∑ d : D, |p + q d|
+'Half.conditional_shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.block_bounds {A I : Type} [Fintype A] [Fintype I] (X : I → A → ℤ) {r : ℤ}
+  (h1 : ∀ (i : I), Half.size A * r ≤ 4 * ∑ a : A, |X i a|)
+  (h2 : ∀ (i : I), ∑ a : A, X i a ^ 2 ≤ Half.size A * (2 * r ^ 2)) :
+  Half.size A * (Half.size I * r) ≤ 4 * ∑ a : A, Half.strength X a ∧
+    ∑ a : A, Half.strength X a ^ 2 ≤ Half.size A * (2 * (Half.size I * r) ^ 2)
+'Half.block_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.many_bases {A : Type} [Fintype A] (S U : A → ℤ) {T r : ℤ} (ht : 0 < T) (hb : 512 * r ≤ T) (hr : 0 ≤ r)
+  (h1 : Half.size A * T ≤ 4 * ∑ a : A, S a) (h2 : ∑ a : A, S a ^ 2 ≤ Half.size A * (2 * T ^ 2))
+  (hu : ∑ a : A, U a ^ 2 ≤ Half.size A * (2 * r ^ 2)) :
+  Half.size A ≤ 256 * ↑(Finset.filter (fun a => Half.strongAt T (S a) (U a)) Finset.univ).card
+'Half.many_bases' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.cube_gain {K : Type} [Field K] [CharP K 2] [Fintype K] (C : Half.Fourier K) (x y : Half.Bits (Half.NZ K)) {r : ℤ}
+  (hr : 4 ≤ r) (hm : Half.size (Half.NZ K) = r ^ 2 - 1) :
+  Half.size (K × K) * r ≤ 4 * ∑ a : K × K, |Half.mixed C Half.cube x y a|
+'Half.cube_gain' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.address_count {K I : Type} [Field K] [CharP K 2] [Fintype K] [Fintype I] (C : Half.Fourier K)
+  (x y : I → Half.Bits (Half.NZ K)) (u v : Half.Bits (Half.NZ K)) {r : ℤ} (hr : 4 ≤ r)
+  (hm : Half.size (Half.NZ K) = r ^ 2 - 1) (hb : 512 ≤ Half.size I) :
+  Half.size (K × K) ≤
+    256 *
+      ↑(Finset.filter
+            (fun a =>
+              Half.strongAt (Half.size I * r) (Half.strength (Half.blocks C x y) a) (Half.mixed C Half.other u v a))
+            Finset.univ).card
+'Half.address_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.upper_sound {K I V : Type} [Field K] [Fintype K] [Fintype I] [Fintype V] (C : Half.Fourier K)
+  (P : Half.Partition K I V) (y f : Half.Bits (Half.Full K I V)) (j : Half.Label K I) (hf : Half.Realizes C P j f) :
+  Half.size (Half.Full K I V) - 2 * ↑(Half.dist y f) ≤ Half.upper C P y j
+'Half.upper_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.excludes {K I V : Type} [Field K] [Fintype K] [Fintype I] [Fintype V] (C : Half.Fourier K)
+  (P : Half.Partition K I V) (y f : Half.Bits (Half.Full K I V)) (j : Half.Label K I) {r : ℤ}
+  (hf : Half.Realizes C P j f) (hd : 32 * (2 * ↑(Half.dist y f) - Half.size (Half.Full K I V)) < Half.size I * r) :
+  ¬Half.marked C P y r j
+'Half.excludes' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.certified_fraction {K I V : Type} [Field K] [CharP K 2] [Fintype K] [Fintype I] [Fintype V] (C : Half.Fourier K)
+  (P : Half.Partition K I V) (y : Half.Bits (Half.Full K I V)) {r : ℤ} (hr : 4 ≤ r)
+  (hm : Half.size (Half.NZ K) = r ^ 2 - 1) (hb : 512 ≤ Half.size I)
+  (hp : ∀ (a : K × K) (s : Half.Bits I), 32 * ∑ v : V, Half.pay (P a s v) ≤ Half.size I * r) :
+  Half.size (Half.Label K I) ≤ Half.mult I * ↑(Finset.filter (Half.marked C P y r) Finset.univ).card
+'Half.certified_fraction' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.uncorrelated {D S : Type} [Fintype D] [Fintype S] [Nonempty S] (g : S → ℤ) (hg : ∑ x : S, g x = 0) {i j : D}
+  (h : j ≠ i) : ∑ w : D → S, g (w i) * g (w j) = 0
+'Half.uncorrelated' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.second_batch {D S : Type} [Fintype D] [Fintype S] [Nonempty S] (g : S → ℤ) (hg : ∑ x : S, g x = 0)
+  (hb : ∀ (x : S), g x ^ 2 ≤ Half.size S ^ 2) :
+  ∑ w : D → S, (∑ i : D, g (w i)) ^ 2 ≤ Half.size D * (Half.size (D → S) * Half.size S ^ 2)
+'Half.second_batch' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.batch_tail {D S : Type} [Fintype D] [Fintype S] [Nonempty S] [Nonempty D] (E : S → Prop) (bad : (D → S) → Prop)
+  {R : ℤ} (hr : 0 < R) (he : 2 * R * ∑ x : S, Half.tick (E x) ≤ Half.size S)
+  (hh : ∀ (w : D → S), bad w → Half.size D ≤ R * ∑ i : D, Half.tick (E (w i))) :
+  Half.size D * ∑ w : D → S, Half.tick (bad w) ≤ 4 * R ^ 2 * Half.size (D → S)
+'Half.batch_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.maximum_rate {D S J : Type} [Fintype D] [Fintype J] [Nonempty J] (m : S → J → Prop) (w : D → S) {R : ℤ}
+  (hr : 0 < R) (hm : ∀ (x : S), Half.size J ≤ R * ∑ j : J, Half.tick (m x j)) (j : J)
+  (hj : ∀ (k : J), Half.frequency m w k ≤ Half.frequency m w j) : Half.size D ≤ R * Half.frequency m w j
+'Half.maximum_rate' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.deletion_risk {D S K I V : Type} [Field K] [CharP K 2] [Fintype K] [Fintype I] [Fintype V] [Fintype D] [Fintype S]
+  [Nonempty D] [Nonempty S] (C : Half.Fourier K) (P : Half.Partition K I V) (live : Half.Label K I → Prop)
+  (y : S → Half.Bits (Half.Full K I V)) (pickRow : (D → S) → Half.Label K I) {r : ℤ} (hr : 4 ≤ r)
+  (hm : Half.size (Half.NZ K) = r ^ 2 - 1) (hb : 512 ≤ Half.size I)
+  (hp : ∀ (a : K × K) (s : Half.Bits I), 32 * ∑ v : V, Half.pay (P a s v) ≤ Half.size I * r)
+  (hmax :
+    ∀ (w : D → S) (j : Half.Label K I),
+      Half.frequency (fun x => Half.marked C P (y x) r) w j ≤
+        Half.frequency (fun x => Half.marked C P (y x) r) w (pickRow w))
+  (he : (2 * Half.mult I * ∑ x : S, Half.tick ¬Half.Hit C P live r (y x)) ≤ Half.size S) :
+  Half.size D * ∑ w : D → S, Half.tick (Half.Loses live (pickRow w)) ≤ 4 * Half.mult I ^ 2 * Half.size (D → S)
+'Half.deletion_risk' depends on axioms: [propext, Classical.choice, Quot.sound]
+Half.adaptive_risk {Z Ω : Type} [Fintype Ω] (step : Z → Ω → Z) (ok : Z → Prop) {B : ℤ} (hb : 0 < B)
+  (hstep : ∀ (z : Z), ok z → (B * ∑ x : Ω, Half.tick ¬ok (step z x)) ≤ Half.size Ω) (n : ℕ) (z : Z) (hz : ok z) :
+  B * Half.lostPaths step ok n z ≤ ↑n * Half.size Ω ^ n
+'Half.adaptive_risk' depends on axioms: [propext, Classical.choice, Quot.sound]
+Kernel replay passed for 277 theorems from 17 local modules.
+Checked the finite deterministic reduction and the larger-radius finite lemmas. The second construction's full CNF assembly, asymptotics, clock and complexity implications are justified in the paper.
